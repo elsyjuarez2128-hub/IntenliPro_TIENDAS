@@ -14,11 +14,26 @@ app.use('/api/tiendas', require('./src/routes/tiendaRoutes'));
 app.use('/api/productos', require('./src/routes/productoRoutes'));
 app.use('/api/ventas', require('./src/routes/ventaRoutes'));
 app.use('/api/estadisticas', require('./src/routes/estadisticasRoutes'));
+app.use('/api/pagos', require('./src/routes/pagoRoutes'));
 
 // Manejo central de errores
 app.use((err, req, res, next) => {
   console.error(err);
+
   if (err.name === 'CastError') return res.status(400).json({ mensaje: 'Identificador inválido' });
+  if (err.name === 'ValidationError')
+    return res.status(400).json({ mensaje: 'Revisa los datos enviados' });
+  if (err.code === 11000)
+    return res.status(409).json({ mensaje: 'Ya existe un registro con esos datos' });
+  if (err.name === 'ErrorVenta')
+    return res.status(err.status || 400).json({ mensaje: err.message });
+  if (err.name === 'PayPalError')
+    return res.status(err.status || 502).json({
+      mensaje: err.message,
+      codigo: err.issue,
+      debugId: err.debugId,
+    });
+
   res.status(500).json({ mensaje: 'Error interno del servidor' });
 });
 

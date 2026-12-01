@@ -38,6 +38,9 @@ img { max-width: 100%; display: block; }
 .nav-link.activo { background: var(--ink-2); color: #fff; }
 .nav-acciones { display: flex; align-items: center; gap: 14px; }
 .nav-usuario { color: #C5CDEA; font-weight: 600; font-size: .9rem; }
+.nav-cuenta { display: inline-flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; }
+.nav-cuenta:hover { background: var(--ink-2); color: #fff; }
+.nav-cuenta-icono { display: none; }
 .carrito-btn { position: relative; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 8px; background: var(--ink-2); }
 .carrito-contador { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--ambar); color: var(--ink); font-size: .75rem; font-weight: 800; display: grid; place-items: center; }
 
@@ -117,6 +120,34 @@ img { max-width: 100%; display: block; }
 .tarjeta-visual > div { display: flex; justify-content: space-between; font-size: .8rem; font-family: var(--f-cuerpo); font-weight: 600; text-transform: uppercase; }
 .tarjeta-chip { width: 42px; height: 30px; border-radius: 6px; background: var(--ambar); }
 
+/* ===== Métodos de pago y PayPal ===== */
+.metodos-pago { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 22px; }
+.metodo-opcion { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1.5px solid var(--linea); border-radius: 12px; background: #fff; cursor: pointer; text-align: left; color: var(--ink); font: inherit; position: relative; }
+.metodo-opcion:hover { border-color: var(--cobalto); }
+.metodo-opcion.activo { border-color: var(--cobalto); background: #F3F6FF; box-shadow: 0 0 0 3px rgba(35, 66, 224, .08); }
+.metodo-logo { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 9px; background: var(--papel); font-size: 1.15rem; flex: none; }
+.metodo-logo-paypal { background: #0070BA; color: #fff; font: 800 1.15rem var(--f-titulo); font-style: italic; }
+.metodo-texto { display: grid; gap: 1px; flex: 1; }
+.metodo-texto strong { font-size: .95rem; }
+.metodo-texto small { color: var(--suave); font-size: .78rem; }
+.metodo-check { opacity: 0; color: var(--cobalto); font-weight: 800; }
+.metodo-opcion.activo .metodo-check { opacity: 1; }
+
+.paypal-caja { border: 1px solid #CFE3F4; background: #F5FAFF; border-radius: 12px; padding: 16px; margin-bottom: 12px; min-height: 120px; }
+.btn-paypal { background: #0070BA; color: #fff; }
+.btn-paypal:hover:not(:disabled) { background: #005EA6; }
+
+.paypal-sim { border: 1px solid #CFE3F4; background: #F5FAFF; border-radius: 12px; padding: 18px; margin-bottom: 12px; }
+.paypal-sim-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.paypal-marca { font-family: var(--f-titulo); font-style: italic; font-weight: 800; font-size: 1.35rem; color: #003087; }
+.paypal-badge { background: #FFB41F; color: var(--ink); border-radius: 999px; padding: 3px 10px; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.paypal-sim-form { display: grid; gap: 4px; }
+.paypal-sim-form > p { margin: 0 0 8px; font-size: .9rem; color: var(--suave); }
+.paypal-monto { font-family: var(--f-titulo); font-size: 2rem; font-weight: 800; color: #003087; margin: 2px 0 6px; }
+.paypal-sim-form .btn-enlace { justify-self: center; margin-top: 8px; }
+.paypal-nota { margin: 12px 0 0; font-size: .78rem; color: var(--suave); }
+.paypal-nota code { background: #E4EFFA; padding: 1px 5px; border-radius: 4px; }
+
 /* ===== Comprobante ===== */
 .comprobante { background: #fff; border: 1px solid var(--linea); border-radius: 14px; padding: 32px; max-width: 760px; margin: 0 auto; }
 .comprobante header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 18px; border-bottom: 3px solid var(--cobalto); margin-bottom: 20px; font-size: 1.1rem; }
@@ -175,6 +206,10 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--linea); }
 @media (max-width: 640px) {
   .navbar-in { flex-wrap: wrap; gap: 12px; }
   .nav-usuario { display: none; }
+  /* En móvil el acceso a "Mi cuenta" se reduce a un icono para no romper la barra */
+  .nav-cuenta { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; background: var(--ink-2); color: #fff; }
+  .nav-cuenta-icono { display: block; }
+  .metodos-pago { grid-template-columns: 1fr; }
   .linea { grid-template-columns: 56px 1fr auto; }
   .linea img { width: 56px; height: 56px; }
   .linea-total, .btn-quitar { grid-column: 2 / -1; text-align: left; }
@@ -190,3 +225,31 @@ td { padding: 11px 12px; border-bottom: 1px solid var(--linea); }
   .comprobante { border: 0; padding: 0; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ===== Mi cuenta ===== */
+.cuenta-cab { display: flex; align-items: center; gap: 18px; background: #fff; border: 1px solid var(--linea); border-radius: 14px; padding: 22px; }
+.cuenta-avatar { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--cobalto); color: #fff; font-family: var(--f-titulo); font-weight: 800; font-size: 1.3rem; flex: 0 0 auto; }
+.cuenta-cab h1 { font-size: 1.5rem; }
+.cuenta-tabs { display: flex; gap: 6px; margin: 20px 0 18px; flex-wrap: wrap; }
+.cuenta-tab { border: 1.5px solid var(--linea); background: #fff; color: var(--suave); padding: 9px 16px; border-radius: 8px; font: 700 .9rem var(--f-cuerpo); cursor: pointer; }
+.cuenta-tab.activo { background: var(--ink); color: #fff; border-color: var(--ink); }
+.cuenta-panel { max-width: 620px; }
+.cuenta-contador { margin-bottom: 12px; }
+.lista-compras { display: grid; gap: 12px; margin-bottom: 16px; }
+.compra { background: #fff; border: 1px solid var(--linea); border-radius: 14px; padding: 18px 20px; display: grid; gap: 10px; }
+.compra-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.compra-cab > div { display: grid; }
+.compra-folio { font-family: var(--f-titulo); font-size: .95rem; }
+.pago-chip { border-radius: 999px; padding: 5px 12px; font-size: .78rem; font-weight: 800; }
+.pago-tarjeta { background: #E8EDFF; color: var(--cobalto-osc); }
+.pago-paypal { background: #E4EFFA; color: #003087; }
+.compra-articulos { margin: 0; color: var(--ink-2); font-size: .92rem; }
+.compra-pie { display: flex; align-items: center; gap: 14px; border-top: 1px dashed var(--linea); padding-top: 12px; }
+.compra-total { margin-left: auto; font-family: var(--f-titulo); font-size: 1.1rem; }
+.alerta-ok { background: #E6F8F1; color: #0B6B4F; border-left: 4px solid var(--turquesa); }
+
+@media (max-width: 640px) {
+  .cuenta-cab { flex-direction: column; align-items: flex-start; }
+  .compra-pie { flex-wrap: wrap; }
+  .compra-total { margin-left: 0; }
+}

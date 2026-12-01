@@ -24,10 +24,20 @@ const ventaSchema = new Schema({
   iva: Number,
   total: Number,
   pago: {
+    metodo: { type: String, enum: ['tarjeta', 'paypal'], default: 'tarjeta' },
     titular: String,
     ultimos4: String,
+    correo: String,
+    referencia: String,
+    capturaId: String,
     estado: { type: String, default: 'Aprobado' },
   },
 });
+
+// Una venta de PayPal no puede repetirse aunque el navegador reintente la captura.
+ventaSchema.index(
+  { 'pago.referencia': 1 },
+  { unique: true, partialFilterExpression: { 'pago.referencia': { $type: 'string' } } }
+);
 
 module.exports = model('Venta', ventaSchema);

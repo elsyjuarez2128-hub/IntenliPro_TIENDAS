@@ -15,6 +15,12 @@ export default function Comprobante() {
   if (error) return <div className="alerta alerta-error">{error}</div>;
   if (!venta) return <p className="texto-suave">Cargando comprobante...</p>;
 
+  const pago = venta.pago || {};
+  const etiquetaPago =
+    pago.metodo === 'paypal'
+      ? `PayPal · ${pago.correo || 'cuenta sandbox'} · ${pago.estado}`
+      : `Tarjeta •••• ${pago.ultimos4 || '----'} · ${pago.estado}`;
+
   return (
     <>
       <div className="encabezado no-imprimir">
@@ -35,7 +41,11 @@ export default function Comprobante() {
           <div><span>Sucursal</span><strong>{venta.tiendaId?.nombre} · {venta.tiendaId?.ciudad}</strong></div>
           <div><span>Cliente</span><strong>{venta.usuarioId?.nombre}</strong></div>
           <div><span>Fecha</span><strong>{fechaHora(venta.fecha)}</strong></div>
-          <div><span>Pago</span><strong>Tarjeta •••• {venta.pago?.ultimos4} · {venta.pago?.estado}</strong></div>
+          <div><span>Pago</span><strong>{etiquetaPago}</strong>
+            {pago.metodo === 'paypal' && pago.referencia && (
+              <small className="texto-suave">Orden PayPal: {pago.referencia}</small>
+            )}
+          </div>
         </div>
 
         <div className="tabla-scroll">
