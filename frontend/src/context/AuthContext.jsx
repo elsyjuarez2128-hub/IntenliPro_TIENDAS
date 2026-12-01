@@ -29,5 +29,16 @@ export function AuthProvider({ children }) {
     setUsuario(null);
   };
 
-  return <AuthContext.Provider value={{ usuario, login, registrar, logout }}>{children}</AuthContext.Provider>;
+  // Mantiene sincronizada la sesión (y el localStorage) cuando se edita el perfil
+  const actualizarUsuario = (datos) => {
+    setUsuario((prev) => {
+      const nuevo = { ...prev, ...datos };
+      localStorage.setItem('usuario', JSON.stringify(nuevo));
+      return nuevo;
+    });
+  };
+
+  return (
+    <AuthContext.Provider value={{ usuario, login, registrar, logout, actualizarUsuario }}>{children}</AuthContext.Provider>
+  );
 }

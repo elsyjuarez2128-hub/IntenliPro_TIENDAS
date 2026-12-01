@@ -32,7 +32,13 @@ export default function Navbar() {
 
           {usuario ? (
             <>
-              <span className="nav-usuario">{usuario.nombre}</span>
+              <Link to="/cuenta" className="nav-cuenta" title="Mi cuenta" aria-label={`Mi cuenta (${usuario.nombre})`}>
+                <svg className="nav-cuenta-icono" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1" />
+                </svg>
+                <span className="nav-usuario">{usuario.nombre}</span>
+              </Link>
               <button className="btn btn-claro btn-sm" onClick={() => { logout(); navigate('/'); }}>Cerrar sesión</button>
             </>
           ) : (
