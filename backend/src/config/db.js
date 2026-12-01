@@ -9,7 +9,7 @@ module.exports = async function conectarDB() {
   }
   try {
     await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
-    console.log(`Conectado a MongoDB Atlas -> base de datos: ${mongoose.connection.name}`);
+    console.log(`Conectado a MongoDB -> base de datos: ${mongoose.connection.name}`);
   } catch (error) {
     console.error('Error al conectar con MongoDB Atlas:', error.message);
     if (/auth/i.test(error.message)) console.error('-> Usuario o contraseña incorrectos (si la contraseña tiene símbolos, codifícalos en la URI).');

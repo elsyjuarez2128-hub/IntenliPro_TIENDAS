@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
+import api from '../services/api';
 
 const CarritoContext = createContext(null);
 export const useCarrito = () => useContext(CarritoContext);
@@ -22,6 +23,39 @@ export function CarritoProvider({ children }) {
   useEffect(() => {
     localStorage.setItem('tiendaId', tiendaId);
   }, [tiendaId]);
+
+  // El carrito y la sucursal viven en localStorage, así que pueden quedar apuntando a datos
+  // que ya no existen (por ejemplo si se recarga la base o se cambia de base de datos).
+  // Al cargar la app se comparan con el catálogo actual y se descartan los que ya no existen.
+  useEffect(() => {
+    let activo = true;
+    Promise.all([api.get('/tiendas'), api.get('/productos')])
+      .then(([respuestaTiendas, respuestaProductos]) => {
+        if (!activo) return;
+        const tiendas = respuestaTiendas.data || [];
+        const productos = new Map((respuestaProductos.data || []).map((p) => [p._id, p]));
+
+        setTiendaId((actual) =>
+          tiendas.some((t) => t._id === actual) ? actual : tiendas[0]?._id || ''
+        );
+
+        setItems((previos) => {
+          const vigentes = previos.flatMap((i) => {
+            const producto = productos.get(i.producto?._id);
+            if (!producto || !producto.stock) return [];
+            return [{ producto, cantidad: Math.min(i.cantidad, producto.stock) }];
+          });
+          const iguales =
+            vigentes.length === previos.length &&
+            vigentes.every((i, n) => i.producto === previos[n].producto && i.cantidad === previos[n].cantidad);
+          return iguales ? previos : vigentes;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   const agregar = (p) =>
     setItems((prev) => {

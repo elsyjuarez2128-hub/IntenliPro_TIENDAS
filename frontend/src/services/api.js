@@ -9,4 +9,19 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Si el token ya no sirve (cuenta borrada o sesión vencida) se limpia y se pide iniciar sesión.
+api.interceptors.response.use(
+  (respuesta) => respuesta,
+  (error) => {
+    const url = error.config?.url || '';
+    const esAutenticacion = url.includes('/auth/login') || url.includes('/auth/registro');
+    if (error.response?.status === 401 && !esAutenticacion) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('usuario');
+      if (window.location.pathname !== '/login') window.location.assign('/login');
+    }
+    return Promise.reject(error);
+  }
+);
+
 export default api;

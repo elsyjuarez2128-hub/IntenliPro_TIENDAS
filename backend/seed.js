@@ -32,14 +32,34 @@ const redondear = (n) => Math.round(n * 100) / 100;
 
 (async () => {
   await mongoose.connect(process.env.MONGO_URI);
-  console.log('Conectado a Atlas:', mongoose.connection.name);
+  console.log('Conectado a MongoDB:', mongoose.connection.name);
 
-  await Promise.all([Usuario.deleteMany(), Tienda.deleteMany(), Producto.deleteMany(), Venta.deleteMany()]);
+  // Protección: este script borra tiendas, productos y ventas. Si la base ya tiene datos,
+  // hay que confirmarlo con "npm run seed -- --force".
+  const yaHayDatos = await Venta.estimatedDocumentCount();
+  const forzar = process.argv.includes('--force') || process.env.SEED_FORCE === '1';
+  if (yaHayDatos > 0 && !forzar) {
+    console.error(
+      `\nLa base "${mongoose.connection.name}" ya tiene ${yaHayDatos} ventas.\n` +
+        'Este script borraría tiendas, productos y ventas existentes.\n' +
+        'Si de verdad quieres recargar los datos de ejemplo ejecuta:\n\n' +
+        '  npm run seed -- --force\n'
+    );
+    await mongoose.disconnect();
+    process.exit(1);
+  }
 
-  const [admin, cliente] = await Usuario.insertMany([
+  await Promise.all([Tienda.deleteMany(), Producto.deleteMany(), Venta.deleteMany()]);
+
+  // Los usuarios se actualizan en sitio (upsert): si se borraran y recrearan, sus _id cambiarían
+  // y las sesiones abiertas quedarían apuntando a un usuario inexistente.
+  const cuentas = [
     { nombre: 'Administrador', email: 'admin@tiendas.com', password: await bcrypt.hash('Admin123!', 10), rol: 'admin' },
     { nombre: 'Cliente Demo', email: 'cliente@tiendas.com', password: await bcrypt.hash('Cliente123!', 10), rol: 'cliente' },
-  ]);
+  ];
+  await Promise.all(cuentas.map((u) => Usuario.updateOne({ email: u.email }, { $set: u }, { upsert: true })));
+
+  const [admin, cliente] = await Promise.all(cuentas.map((u) => Usuario.findOne({ email: u.email })));
 
   const tiendas = await Tienda.insertMany([
     { nombre: 'Sucursal Centro', ciudad: 'León', direccion: 'Av. Principal 120' },
@@ -67,14 +87,29 @@ const redondear = (n) => Math.round(n * 100) / 100;
     });
     const subtotal = redondear(detalle.reduce((a, d) => a + d.subtotal, 0));
     const iva = redondear(subtotal * 0.16);
+    const folio = `VTA-SEED-${String(n).padStart(4, '0')}`;
+    const porPaypal = n % 3 === 0;
     ventas.push({
-      folio: `VTA-SEED-${String(n).padStart(4, '0')}`,
+      folio,
       usuarioId: cliente._id,
       tiendaId: tiendas[aleatorio(0, tiendas.length - 1)]._id,
       fecha,
       productos: detalle,
       subtotal, iva, total: redondear(subtotal + iva),
-      pago: { titular: 'Cliente Demo', ultimos4: String(aleatorio(1000, 9999)), estado: 'Aprobado' },
+      pago: porPaypal
+        ? {
+            metodo: 'paypal',
+            correo: 'cliente@tiendas.com',
+            referencia: `PAYPAL-SEED-${String(n).padStart(4, '0')}`,
+            capturaId: `CAP-SEED-${String(n).padStart(4, '0')}`,
+            estado: 'Aprobado',
+          }
+        : {
+            metodo: 'tarjeta',
+            titular: 'Cliente Demo',
+            ultimos4: String(aleatorio(1000, 9999)),
+            estado: 'Aprobado',
+          },
     });
   }
   await Venta.insertMany(ventas);
