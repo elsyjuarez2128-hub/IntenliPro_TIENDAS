@@ -2,7 +2,9 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const Usuario = require('../models/Usuario');
 const Venta = require('../models/Venta');
+const { OAuth2Client } = require('google-auth-library');
 
+const clienteGoogle = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_MIN = 6;
 
@@ -36,11 +38,48 @@ exports.login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
     const usuario = await Usuario.findOne({ email: String(email || '').toLowerCase() });
-    if (!usuario || !(await bcrypt.compare(password || '', usuario.password)))
+    if (!usuario || !usuario.password || !(await bcrypt.compare(password || '', usuario.password)))
       return res.status(401).json({ mensaje: 'Correo o contraseña incorrectos' });
     res.json(respuesta(usuario));
   } catch (e) {
     next(e);
+  }
+};
+
+// POST /api/auth/google -> inicia sesión (o crea la cuenta) con una credencial de Google
+exports.google = async (req, res) => {
+  try {
+    const { credential } = req.body || {};
+    if (!credential) return res.status(400).json({ mensaje: 'Falta la credencial de Google' });
+
+    const ticket = await clienteGoogle.verifyIdToken({
+      idToken: credential,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+    const datos = ticket.getPayload();
+    if (!datos.email_verified)
+      return res.status(401).json({ mensaje: 'El correo de Google no está verificado' });
+
+    const email = datos.email.toLowerCase();
+    let usuario = await Usuario.findOne({ email });
+
+    if (!usuario) {
+      usuario = await Usuario.create({
+        nombre: datos.name || email.split('@')[0],
+        email,
+        googleId: datos.sub,
+        avatar: datos.picture,
+        rol: 'cliente',
+      });
+    } else if (!usuario.googleId) {
+      usuario.googleId = datos.sub;
+      if (!usuario.avatar) usuario.avatar = datos.picture;
+      await usuario.save();
+    }
+
+    res.json(respuesta(usuario));
+  } catch (e) {
+    res.status(401).json({ mensaje: 'No se pudo verificar la cuenta de Google' });
   }
 };
 
@@ -94,6 +133,8 @@ exports.actualizarPerfil = async (req, res, next) => {
       return res.status(400).json({ mensaje: 'No hay cambios que guardar' });
 
     if (cambiaCorreo) {
+      if (!usuario.password)
+        return res.status(400).json({ mensaje: 'Las cuentas de Google no pueden cambiar el correo' });
       if (!passwordActual)
         return res.status(400).json({ mensaje: 'Escribe tu contraseña para cambiar el correo' });
       if (!(await bcrypt.compare(String(passwordActual), usuario.password)))
@@ -123,6 +164,9 @@ exports.cambiarPassword = async (req, res, next) => {
 
     const usuario = await Usuario.findById(req.usuario.id);
     if (!usuario) return res.status(404).json({ mensaje: 'La cuenta ya no existe' });
+
+    if (!usuario.password)
+      return res.status(400).json({ mensaje: 'Tu cuenta usa Google, no tiene contraseña que cambiar' });
 
     if (!(await bcrypt.compare(String(actual), usuario.password)))
       return res.status(401).json({ mensaje: 'La contraseña actual no es correcta' });
