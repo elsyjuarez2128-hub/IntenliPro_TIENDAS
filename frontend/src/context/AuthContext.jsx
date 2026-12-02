@@ -21,6 +21,7 @@ export function AuthProvider({ children }) {
   };
 
   const login = async (email, password) => guardar((await api.post('/auth/login', { email, password })).data);
+  const loginGoogle = async (credential) => guardar((await api.post('/auth/google', { credential })).data);
   const registrar = async (nombre, email, password) =>
     guardar((await api.post('/auth/registro', { nombre, email, password })).data);
   const logout = () => {
@@ -39,6 +40,8 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ usuario, login, registrar, logout, actualizarUsuario }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ usuario, login, loginGoogle, registrar, logout, actualizarUsuario }}>
+      {children}
+    </AuthContext.Provider>
   );
 }
