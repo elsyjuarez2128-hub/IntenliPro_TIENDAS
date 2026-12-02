@@ -6,7 +6,26 @@ const Usuario = require('./src/models/Usuario');
 const Tienda = require('./src/models/Tienda');
 const Producto = require('./src/models/Producto');
 const Venta = require('./src/models/Venta');
-const img = (slug) => `/img/${slug.replace(',', '-')}.svg`;
+
+const imagenes = {
+  headphones: 'audifonosinalambricos.jpg',
+  keyboard: 'tecladomecanico.jpg',
+  smartwatch: 'smartwatchdeportivo.jpg',
+  speaker: 'bocinabluetho.jpg',
+  blender: 'licuadora.jpg',
+  desklamp: 'lamparaescritorio.jpg',
+  'frying,pan': 'setsartenes.jpg',
+  coffeemaker: 'cafetera.jpg',
+  'coffee,beans': 'cafemolido.jpg',
+  'olive,oil': 'aceiteoliva.png',
+  pasta: 'pastaintegral.jpg',
+  honey: 'mieldeabeja.jpg',
+  'yoga,mat': 'tapetedeypoga.jpg',
+  dumbbell: 'pesasajustables.jpg',
+  'water,bottle': 'termno.jpg',
+  backpack: 'mochiladeportiva.jpg',
+};
+const img = (slug) => `/img/${imagenes[slug]}`;
 
 const catalogo = [
   ['Audífonos inalámbricos', 'Tecnología', 899, 'headphones', 'Cancelación de ruido y 30 horas de batería.'],

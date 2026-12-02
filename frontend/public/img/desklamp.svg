@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360">
-<rect width="480" height="360" fill="#0FB5A5"/>
-<circle cx="380" cy="60" r="130" fill="#fff" fill-opacity=".12"/>
-<circle cx="70" cy="330" r="110" fill="#000" fill-opacity=".10"/>
-<circle cx="240" cy="180" r="112" fill="#fff" fill-opacity=".22"/>
-<text x="240" y="180" font-size="128" text-anchor="middle" dominant-baseline="central" font-family="'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif">💡</text>
-</svg>
