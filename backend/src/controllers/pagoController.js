@@ -12,6 +12,23 @@ const CORREOS_RECHAZADOS = new Set(['rechazado@demo.com', 'sinfondos@demo.com'])
 
 const moneda = () => (process.env.PAYPAL_CURRENCY || 'MXN').toUpperCase();
 
+// Motivos del procesador de PayPal cuando rechaza el cobro (processor_response.response_code).
+const MOTIVOS_RECHAZO = {
+  5120: 'Saldo insuficiente: PayPal rechazó el pago porque no hay fondos disponibles.',
+  5400: 'La tarjeta con la que se intenta pagar está vencida.',
+  '0500': 'El banco emisor rechazó el pago.',
+  5100: 'El banco emisor rechazó el pago.',
+  5180: 'La tarjeta no es válida o no está habilitada para esta compra.',
+  1330: 'La tarjeta no es válida para esta compra.',
+  9500: 'La tarjeta fue marcada como sospechosa de fraude.',
+  9520: 'La tarjeta fue reportada como perdida o robada.',
+  '00N7': 'El código de seguridad de la tarjeta no coincide.',
+};
+
+const motivoRechazo = (codigo) =>
+  MOTIVOS_RECHAZO[String(codigo)] ||
+  'PayPal rechazó el pago: no hay fondos suficientes o la tarjeta no fue autorizada.';
+
 const ventaConDetalle = (id) =>
   Venta.findById(id)
     .populate('tiendaId', 'nombre ciudad direccion')
@@ -87,7 +104,9 @@ exports.capturar = async (req, res, next) => {
     if (orden.estado === 'capturada' && orden.ventaId) {
       return res.json(await ventaConDetalle(orden.ventaId));
     }
-    if (orden.estado !== 'creada') throw new ErrorVenta('Esta orden ya no se puede cobrar', 409);
+    // Una orden rechazada por PayPal puede volver a cobrarse con otra forma de pago.
+    if (!['creada', 'rechazada'].includes(orden.estado))
+      throw new ErrorVenta('Esta orden ya no se puede cobrar', 409);
     if (orden.expiraEn && orden.expiraEn < new Date())
       throw new ErrorVenta('La orden de pago expiró, vuelve a intentarlo', 410);
 
@@ -116,7 +135,35 @@ exports.capturar = async (req, res, next) => {
           const actual = await OrdenPago.findOne({ paypalOrderId: ordenId });
           if (actual?.ventaId) return res.json(await ventaConDetalle(actual.ventaId));
         }
+        // PayPal rechazó el cobro: la orden queda disponible para reintentar con otra forma de pago.
+        if (e.issue === 'INSTRUMENT_DECLINED') {
+          orden.estado = 'rechazada';
+          await orden.save();
+          return res.status(402).json({
+            mensaje: motivoRechazo(e.responseCode),
+            codigo: 'INSTRUMENT_DECLINED',
+            responseCode: e.responseCode || null,
+          });
+        }
         throw e;
+      }
+
+      const captura = data.purchase_units?.[0]?.payments?.captures?.[0];
+      if (!captura) throw new ErrorVenta('PayPal no devolvió los datos de la captura', 502);
+
+      // PayPal puede devolver la orden como COMPLETED y aun así rechazar el cobro
+      // (por ejemplo, saldo insuficiente: processor_response.response_code = 5120).
+      // Si no revisamos el estado de la captura, se crearía la venta y se descontaría el stock
+      // sin que se haya cobrado nada.
+      if (String(captura.status || '').toUpperCase() !== 'COMPLETED') {
+        const codigoProcesador = captura.processor_response?.response_code || null;
+        orden.estado = 'rechazada';
+        await orden.save();
+        return res.status(402).json({
+          mensaje: motivoRechazo(codigoProcesador),
+          codigo: 'INSTRUMENT_DECLINED',
+          responseCode: codigoProcesador,
+        });
       }
 
       if (data?.status !== 'COMPLETED') {
@@ -125,9 +172,6 @@ exports.capturar = async (req, res, next) => {
           codigo: data?.status,
         });
       }
-
-      const captura = data.purchase_units?.[0]?.payments?.captures?.[0];
-      if (!captura) throw new ErrorVenta('PayPal no devolvió los datos de la captura', 502);
 
       const monto = Number(captura.amount?.value);
       const monedaCapturada = String(captura.amount?.currency_code || '').toUpperCase();

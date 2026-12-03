@@ -26,7 +26,9 @@ const ordenPagoSchema = new Schema(
     total: Number,
     moneda: { type: String, default: 'MXN' },
     paypalOrderId: { type: String, required: true, unique: true },
-    estado: { type: String, enum: ['creada', 'capturada', 'fallida'], default: 'creada' },
+    // 'rechazada' = PayPal declined the charge (e.g. insufficient funds). It can still be retried
+    // with another payment method, so it is not treated as a closed order.
+    estado: { type: String, enum: ['creada', 'rechazada', 'capturada', 'fallida'], default: 'creada' },
     capturaId: String,
     correo: String,
     ventaId: { type: Schema.Types.ObjectId, ref: 'Venta' },

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PayPalButtons, PayPalScriptProvider } from '@paypal/react-paypal-js';
 import api from '../services/api';
 import { dinero, mensajeError } from '../utils/formato.js';
@@ -18,6 +18,56 @@ export default function PayPalCheckout({ items, tiendaId, total, onExito }) {
   const [errorConfig, setErrorConfig] = useState('');
   const [error, setError] = useState('');
   const [procesando, setProcesando] = useState(false);
+  const popupRef = useRef(null);
+  const avisoRef = useRef(null);
+  const tituloRef = useRef(typeof document !== 'undefined' ? document.title : '');
+
+  // El SDK de PayPal abre la ventana de pago con window.open. Guardamos esa ventana
+  // para poder cerrarla cuando el pago falla: si se queda abierta, tapa el mensaje
+  // de error de la app y el usuario no alcanza a leerlo.
+  useEffect(() => {
+    const abrirOriginal = window.open;
+    window.open = (...args) => {
+      const ventana = abrirOriginal.apply(window, args);
+      if (ventana && typeof ventana.close === 'function') popupRef.current = ventana;
+      return ventana;
+    };
+    return () => {
+      window.open = abrirOriginal;
+    };
+  }, []);
+
+  const cerrarPopup = useCallback(() => {
+    const ventana = popupRef.current;
+    popupRef.current = null;
+    try {
+      if (ventana && !ventana.closed) ventana.close();
+    } catch {
+      // La ventana ya no existe (el usuario la cerró o PayPal la cerró).
+    }
+  }, []);
+
+  // Muestra el error, trae la app al frente (la ventana de PayPal puede quedar
+  // abierta con su propio error genérico encima) y marca la pestaña.
+  const avisarError = useCallback((mensaje) => {
+    setError(mensaje);
+    document.title = '⚠️ Pago rechazado - InteliPro Tienda';
+    try {
+      window.focus();
+    } catch {
+      // Algunos navegadores bloquean el foco automático.
+    }
+  }, []);
+
+  // Cuando el error desaparece se restaura el título original de la pestaña.
+  useEffect(() => {
+    if (!error && tituloRef.current) document.title = tituloRef.current;
+  }, [error]);
+
+  // Cuando hay un error lo dejamos a la vista, sin importar dónde esté el scroll.
+  useEffect(() => {
+    if (error && avisoRef.current) avisoRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [error]);
 
   const cargarConfig = useCallback(() => {
     setErrorConfig('');
@@ -61,8 +111,17 @@ export default function PayPalCheckout({ items, tiendaId, total, onExito }) {
       const venta = await capturar(data.orderID);
       onExito(venta);
     } catch (e) {
-      setError(mensajeError(e, 'No se pudo completar el pago con PayPal'));
-      if (e.response?.data?.codigo === 'INSTRUMENT_DECLINED') actions?.restart?.();
+      const datos = e?.response?.data;
+      const detalle = datos?.codigo === 'INSTRUMENT_DECLINED' && datos?.responseCode
+        ? ` (código ${datos.responseCode})`
+        : '';
+      // El cobro fue rechazado: cerramos la ventana de PayPal (dejarla abierta tapa
+      // este mensaje), reiniciamos los botones para reintentar y no se toca el carrito.
+      if (datos?.codigo === 'INSTRUMENT_DECLINED') {
+        cerrarPopup();
+        actions?.restart?.();
+      }
+      avisarError(`${mensajeError(e, 'No se pudo completar el pago con PayPal')}${detalle}`);
     } finally {
       setProcesando(false);
     }
@@ -114,7 +173,11 @@ export default function PayPalCheckout({ items, tiendaId, total, onExito }) {
 
   return (
     <>
-      {error && <div className="alerta alerta-error" role="alert">{error}</div>}
+      {error && (
+        <div ref={avisoRef} className="alerta alerta-error" role="alert">
+          {error}
+        </div>
+      )}
       {procesando && <p className="texto-suave">Confirmando el pago con PayPal...</p>}
 
       <div className="paypal-caja">
@@ -125,14 +188,18 @@ export default function PayPalCheckout({ items, tiendaId, total, onExito }) {
             disabled={procesando}
             createOrder={crearOrden}
             onApprove={aprobar}
-            onCancel={() => setError('Pago cancelado. Tu carrito sigue intacto.')}
+            onCancel={() => {
+              cerrarPopup();
+              avisarError('Pago cancelado. Tu carrito sigue intacto.');
+            }}
             onError={(e) => {
               console.error('PayPal:', e);
+              cerrarPopup();
               const detalle = e?.response?.data?.mensaje;
-              setError(
+              avisarError(
                 detalle
                   ? `PayPal no pudo iniciar el pago: ${detalle}`
-                  : 'PayPal no pudo iniciar el pago. Intenta de nuevo o usa tarjeta.'
+                  : 'PayPal no pudo completar el pago. Tu carrito sigue intacto; intenta de nuevo o usa otra forma de pago.'
               );
             }}
           />

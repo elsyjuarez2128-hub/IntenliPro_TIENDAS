@@ -31,6 +31,7 @@ app.use((err, req, res, next) => {
     return res.status(err.status || 502).json({
       mensaje: err.message,
       codigo: err.issue,
+      responseCode: err.responseCode || null,
       debugId: err.debugId,
     });
 

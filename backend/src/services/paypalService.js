@@ -5,12 +5,13 @@ const BASE =
 const TIMEOUT_MS = 15000;
 
 class PayPalError extends Error {
-  constructor(mensaje, { status = 502, issue, debugId } = {}) {
+  constructor(mensaje, { status = 502, issue, debugId, responseCode } = {}) {
     super(mensaje);
     this.name = 'PayPalError';
     this.status = status;
     this.issue = issue;
     this.debugId = debugId;
+    this.responseCode = responseCode;
   }
 }
 
@@ -73,6 +74,15 @@ async function obtenerToken() {
   return cacheToken.token;
 }
 
+// PayPal puede rechazar el cobro aunque la orden quede en estado COMPLETED.
+// Cuando pasa, el motivo real viene en processor_response.response_code
+// (5120 = fondos insuficientes, 5400 = tarjeta vencida, 0500 = banco no autoriza, etc.).
+function codigoProcesador(data) {
+  const capturas = data?.purchase_units?.flatMap((u) => u?.payments?.captures || []) || [];
+  const codigo = capturas.find((c) => c?.processor_response?.response_code)?.processor_response?.response_code;
+  return codigo || null;
+}
+
 async function llamar(ruta, { method = 'GET', body, headers = {} } = {}) {
   const token = await obtenerToken();
 
@@ -103,7 +113,8 @@ async function llamar(ruta, { method = 'GET', body, headers = {} } = {}) {
     const issue = detalle?.issue;
     const mensaje = detalle?.description || data?.message || 'PayPal rechazó la operación';
     const status = issue === 'INSTRUMENT_DECLINED' ? 402 : respuesta.status === 422 ? 422 : 502;
-    throw new PayPalError(mensaje, { status, issue, debugId: data?.debug_id });
+    const responseCode = codigoProcesador(data);
+    throw new PayPalError(mensaje, { status, issue, debugId: data?.debug_id, responseCode });
   }
 
   return data;
@@ -148,4 +159,4 @@ async function reembolsar(capturaId, { total, moneda }) {
   });
 }
 
-module.exports = { PayPalError, configurado, modoMock, crearOrden, capturarOrden, reembolsar };
+module.exports = { PayPalError, configurado, modoMock, crearOrden, capturarOrden, reembolsar, codigoProcesador };
