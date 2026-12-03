@@ -6,7 +6,7 @@ import SelectorTienda from '../components/SelectorTienda.jsx';
 import { dinero, IMG_RESPALDO } from '../utils/formato.js';
 
 export default function Carrito() {
-  const { items, tiendaId, setTiendaId, cambiarCantidad, quitar, vaciar, subtotal, iva, total } = useCarrito();
+  const { items, tiendaId, setTiendaId, cambiarCantidad, quitar, vaciar, sincronizar, subtotal, iva, total } = useCarrito();
   const [tiendas, setTiendas] = useState([]);
   const navigate = useNavigate();
 
@@ -15,6 +15,7 @@ export default function Carrito() {
       setTiendas(data);
       if (!tiendaId && data[0]) setTiendaId(data[0]._id);
     }).catch(() => {});
+    sincronizar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -35,22 +36,36 @@ export default function Carrito() {
 
       <div className="dos-col">
         <section className="panel">
-          {items.map(({ producto: p, cantidad }) => (
-            <div className="linea" key={p._id}>
-              <img src={p.imagen || IMG_RESPALDO} alt="" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = IMG_RESPALDO; }} />
-              <div className="linea-info">
-                <strong>{p.nombre}</strong>
-                <span className="texto-suave">{p.categoria} · {dinero(p.precio)} c/u</span>
+          {items.map(({ producto: p, cantidad }) => {
+            const stock = Number(p.stock) || 0;
+            const enTope = cantidad >= stock;
+            return (
+              <div className="linea" key={p._id}>
+                <img src={p.imagen || IMG_RESPALDO} alt="" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = IMG_RESPALDO; }} />
+                <div className="linea-info">
+                  <strong>{p.nombre}</strong>
+                  <span className="texto-suave">{p.categoria} · {dinero(p.precio)} c/u</span>
+                  <span className={`linea-stock ${stock <= 5 ? 'stock-bajo' : ''}`}>
+                    {stock > 0 ? `${stock} disponibles` : 'Sin existencias'}
+                  </span>
+                </div>
+                <div className="cantidad">
+                  <button aria-label="Quitar uno" onClick={() => cambiarCantidad(p._id, cantidad - 1)}>−</button>
+                  <span>{cantidad}</span>
+                  <button
+                    aria-label="Agregar uno"
+                    disabled={enTope}
+                    title={enTope ? 'No hay más existencias disponibles' : undefined}
+                    onClick={() => cambiarCantidad(p._id, cantidad + 1)}
+                  >
+                    +
+                  </button>
+                </div>
+                <strong className="linea-total">{dinero(p.precio * cantidad)}</strong>
+                <button className="btn-enlace btn-quitar" onClick={() => quitar(p._id)}>Quitar</button>
               </div>
-              <div className="cantidad">
-                <button aria-label="Quitar uno" onClick={() => cambiarCantidad(p._id, cantidad - 1)}>−</button>
-                <span>{cantidad}</span>
-                <button aria-label="Agregar uno" onClick={() => cambiarCantidad(p._id, cantidad + 1)}>+</button>
-              </div>
-              <strong className="linea-total">{dinero(p.precio * cantidad)}</strong>
-              <button className="btn-enlace btn-quitar" onClick={() => quitar(p._id)}>Quitar</button>
-            </div>
-          ))}
+            );
+          })}
         </section>
 
         <aside className="panel resumen">

@@ -1,15 +1,56 @@
 const mongoose = require('mongoose');
 const Tienda = require('../models/Tienda');
-const { obtenerEstadisticas } = require('../services/estadisticasService');
+const {
+  ErrorEstadisticas,
+  obtenerEstadisticas,
+  listarVentasParaExportar,
+  construirCsvVentas,
+  isoLocal,
+} = require('../services/estadisticasService');
+
+async function validarTienda(tiendaId) {
+  if (tiendaId === 'todas') return;
+
+  if (!mongoose.isValidObjectId(tiendaId))
+    throw new ErrorEstadisticas('Sucursal inválida', 400);
+
+  if (!(await Tienda.exists({ _id: tiendaId })))
+    throw new ErrorEstadisticas('La sucursal no existe', 404);
+}
+
+function responderError(error, res, next) {
+  if (error instanceof ErrorEstadisticas)
+    return res.status(error.status).json({ mensaje: error.message });
+  return next(error);
+}
 
 exports.porTienda = async (req, res, next) => {
   try {
     const { tiendaId } = req.params;
-    if (!mongoose.isValidObjectId(tiendaId)) return res.status(400).json({ mensaje: 'Sucursal inválida' });
-    if (!(await Tienda.exists({ _id: tiendaId }))) return res.status(404).json({ mensaje: 'La sucursal no existe' });
-    const dias = [7, 30, 90].includes(Number(req.query.dias)) ? Number(req.query.dias) : 30;
-    res.json(await obtenerEstadisticas(tiendaId, dias));
+    await validarTienda(tiendaId);
+    res.json(await obtenerEstadisticas({ tiendaId, ...req.query }));
   } catch (e) {
-    next(e);
+    responderError(e, res, next);
+  }
+};
+
+exports.exportar = async (req, res, next) => {
+  try {
+    const { tiendaId } = req.params;
+    await validarTienda(tiendaId);
+
+    const ventas = await listarVentasParaExportar({ tiendaId, ...req.query });
+    const csv = construirCsvVentas(ventas);
+
+    const hoy = isoLocal(new Date());
+    const nombre = `ventas-${tiendaId === 'todas' ? 'todas-las-sucursales' : tiendaId}-${hoy}.csv`;
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${nombre}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    // BOM para que Excel reconozca UTF-8 y muestre bien los acentos.
+    res.send('\uFEFF' + csv);
+  } catch (e) {
+    responderError(e, res, next);
   }
 };

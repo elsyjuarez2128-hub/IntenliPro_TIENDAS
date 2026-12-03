@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import api from '../services/api';
 import { useCarrito } from '../context/CarritoContext.jsx';
 import ProductoCard from '../components/ProductoCard.jsx';
@@ -16,12 +16,29 @@ export default function Catalogo() {
     api.get('/productos/categorias').then(({ data }) => setCategorias(data)).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    setEstado('cargando');
+  const cargarProductos = useCallback((silencioso = false) => {
+    if (!silencioso) setEstado('cargando');
     api.get('/productos', { params: { categoria: categoria || undefined } })
       .then(({ data }) => { setProductos(data); setEstado('listo'); })
-      .catch(() => setEstado('error'));
+      .catch(() => { if (!silencioso) setEstado('error'); });
   }, [categoria]);
+
+  useEffect(() => {
+    cargarProductos();
+  }, [cargarProductos]);
+
+  // Refresca existencias al volver a la pestaña: una compra en otra ventana cambia el stock.
+  useEffect(() => {
+    const alVolver = () => {
+      if (document.visibilityState === 'visible') cargarProductos(true);
+    };
+    window.addEventListener('focus', alVolver);
+    document.addEventListener('visibilitychange', alVolver);
+    return () => {
+      window.removeEventListener('focus', alVolver);
+      document.removeEventListener('visibilitychange', alVolver);
+    };
+  }, [cargarProductos]);
 
   const alAgregar = (p) => {
     agregar(p);

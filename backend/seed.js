@@ -27,23 +27,25 @@ const imagenes = {
 };
 const img = (slug) => `/img/${imagenes[slug]}`;
 
+// [nombre, categoría, precio, imagen, descripción, existencia inicial]
+// El Smartwatch se deja con 8 piezas para poder probar el límite de existencias.
 const catalogo = [
-  ['Audífonos inalámbricos', 'Tecnología', 899, 'headphones', 'Cancelación de ruido y 30 horas de batería.'],
-  ['Teclado mecánico', 'Tecnología', 1249, 'keyboard', 'Switches rojos con iluminación blanca.'],
-  ['Smartwatch deportivo', 'Tecnología', 1799, 'smartwatch', 'GPS integrado y monitor de ritmo cardiaco.'],
-  ['Bocina Bluetooth', 'Tecnología', 649, 'speaker', 'Resistente al agua, 12 horas de uso.'],
-  ['Licuadora 15 velocidades', 'Hogar', 1099, 'blender', 'Vaso de vidrio de 1.5 litros.'],
-  ['Lámpara de escritorio LED', 'Hogar', 349, 'desklamp', 'Brazo flexible y tres niveles de brillo.'],
-  ['Set de sartenes antiadherentes', 'Hogar', 1399, 'frying,pan', 'Tres piezas aptas para inducción.'],
-  ['Cafetera de goteo', 'Hogar', 799, 'coffeemaker', 'Jarra de 12 tazas con apagado automático.'],
-  ['Café molido 500 g', 'Despensa', 189, 'coffee,beans', 'Tostado medio, grano de altura.'],
-  ['Aceite de oliva 500 ml', 'Despensa', 159, 'olive,oil', 'Extra virgen, primera extracción en frío.'],
-  ['Pasta integral (paquete de 6)', 'Despensa', 99, 'pasta', 'Alta en fibra, cocción en 9 minutos.'],
-  ['Miel de abeja 350 g', 'Despensa', 125, 'honey', 'Miel pura, sin conservadores.'],
-  ['Tapete de yoga', 'Deportes', 329, 'yoga,mat', 'Antiderrapante de 6 mm.'],
-  ['Pesas ajustables (2 piezas)', 'Deportes', 1199, 'dumbbell', 'De 2 a 12 kg cada una.'],
-  ['Botella térmica 1 L', 'Deportes', 279, 'water,bottle', 'Acero inoxidable, mantiene el frío 24 horas.'],
-  ['Mochila deportiva', 'Deportes', 649, 'backpack', 'Compartimento para laptop de 15 pulgadas.'],
+  ['Audífonos inalámbricos', 'Tecnología', 899, 'headphones', 'Cancelación de ruido y 30 horas de batería.', 45],
+  ['Teclado mecánico', 'Tecnología', 1249, 'keyboard', 'Switches rojos con iluminación blanca.', 28],
+  ['Smartwatch deportivo', 'Tecnología', 1799, 'smartwatch', 'GPS integrado y monitor de ritmo cardiaco.', 8],
+  ['Bocina Bluetooth', 'Tecnología', 649, 'speaker', 'Resistente al agua, 12 horas de uso.', 36],
+  ['Licuadora 15 velocidades', 'Hogar', 1099, 'blender', 'Vaso de vidrio de 1.5 litros.', 22],
+  ['Lámpara de escritorio LED', 'Hogar', 349, 'desklamp', 'Brazo flexible y tres niveles de brillo.', 40],
+  ['Set de sartenes antiadherentes', 'Hogar', 1399, 'frying,pan', 'Tres piezas aptas para inducción.', 14],
+  ['Cafetera de goteo', 'Hogar', 799, 'coffeemaker', 'Jarra de 12 tazas con apagado automático.', 19],
+  ['Café molido 500 g', 'Despensa', 189, 'coffee,beans', 'Tostado medio, grano de altura.', 60],
+  ['Aceite de oliva 500 ml', 'Despensa', 159, 'olive,oil', 'Extra virgen, primera extracción en frío.', 48],
+  ['Pasta integral (paquete de 6)', 'Despensa', 99, 'pasta', 'Alta en fibra, cocción en 9 minutos.', 75],
+  ['Miel de abeja 350 g', 'Despensa', 125, 'honey', 'Miel pura, sin conservadores.', 42],
+  ['Tapete de yoga', 'Deportes', 329, 'yoga,mat', 'Antiderrapante de 6 mm.', 16],
+  ['Pesas ajustables (2 piezas)', 'Deportes', 1199, 'dumbbell', 'De 2 a 12 kg cada una.', 11],
+  ['Botella térmica 1 L', 'Deportes', 279, 'water,bottle', 'Acero inoxidable, mantiene el frío 24 horas.', 55],
+  ['Mochila deportiva', 'Deportes', 649, 'backpack', 'Compartimento para laptop de 15 pulgadas.', 24],
 ];
 
 const aleatorio = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
@@ -87,8 +89,8 @@ const redondear = (n) => Math.round(n * 100) / 100;
   ]);
 
   const productos = await Producto.insertMany(
-    catalogo.map(([nombre, categoria, precio, palabra, descripcion], i) => ({
-      nombre, categoria, precio, descripcion, imagen: img(palabra, i + 1), stock: 500,
+    catalogo.map(([nombre, categoria, precio, palabra, descripcion, existencia], i) => ({
+      nombre, categoria, precio, descripcion, imagen: img(palabra, i + 1), stock: existencia,
     }))
   );
 

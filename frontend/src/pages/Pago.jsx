@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useCarrito } from '../context/CarritoContext.jsx';
@@ -7,12 +7,17 @@ import PayPalCheckout from '../components/PayPalCheckout.jsx';
 import { dinero, mensajeError } from '../utils/formato.js';
 
 export default function Pago() {
-  const { items, tiendaId, total, vaciar } = useCarrito();
+  const { items, tiendaId, total, vaciar, sincronizar } = useCarrito();
   const navigate = useNavigate();
   const [metodo, setMetodo] = useState('tarjeta');
   const [tarjeta, setTarjeta] = useState({ titular: '', numero: '', vencimiento: '', cvv: '' });
   const [error, setError] = useState('');
   const [procesando, setProcesando] = useState(false);
+
+  useEffect(() => {
+    sincronizar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (items.length === 0 || !tiendaId) return <Navigate to="/carrito" replace />;
 
@@ -140,7 +145,12 @@ export default function Pago() {
           <h2>Tu compra</h2>
           {items.map(({ producto: p, cantidad }) => (
             <div className="linea-mini" key={p._id}>
-              <span>{cantidad} × {p.nombre}</span>
+              <span>
+                {cantidad} × {p.nombre}
+                <small className={`linea-mini-stock ${Number(p.stock) <= 5 ? 'stock-bajo' : ''}`}>
+                  {' '}· {p.stock} disponibles
+                </small>
+              </span>
               <strong>{dinero(p.precio * cantidad)}</strong>
             </div>
           ))}
